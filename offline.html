@@ -1,0 +1,27 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>冬日南行 · 离线下载</title>
+<style>body{margin:12vh auto;padding:24px;max-width:500px;font:17px/1.8 system-ui;background:#f7f6f0;color:#164b46}button{border:none;border-radius:14px;padding:15px 22px;color:white;background:#15574d;font:inherit;cursor:pointer}a{color:#15574d}button:disabled{opacity:.6}</style>
+<a href="./">← 返回在线行程</a><h1>冬日南行 · 离线版</h1><p>下载一份含 12 张地图的 HTML 文件，约 12 MB。请用支持 JavaScript 的浏览器打开。在线版的个人备注不会随文件下载。</p>
+<button id="save">下载冬日南行.html</button><p role="status" id="note"></p>
+<script>
+const btn=document.querySelector('#save'),message=document.querySelector('#note')
+btn.onclick=async()=>{
+ btn.disabled=true
+ try{
+ message.textContent='正在获取行程和地图…'
+ const get=async path=>{const r=await fetch('./'+path);if(!r.ok)throw Error();return r}
+ let html=await (await get('offline-source.txt')).text()
+ const images=await Promise.all(Array.from({length:12},async (_,i)=>{
+ const bytes=new Uint8Array(await (await get('route-'+i+'.jpg')).arrayBuffer())
+ let str=''
+ for(let j=0;j<bytes.length;j+=16384)str+=String.fromCharCode(...bytes.subarray(j,j+16384))
+ return btoa(str)
+ }))
+ const parts=[html.replace(/@@([0-9]+)@@/g,(_,i)=>images[i])]
+ const file=new Blob(parts,{type:'text/html;charset=utf-8'})
+ const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer())
+ if(Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')!=='eb106300734829a532ef8856efdfe43b9302d710d486cff8301e61d915cbda13')throw Error()
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='冬日南行.html';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+ message.textContent='文件已通过校验，请在浏览器下载列表中查看。'
+ }catch{message.textContent='下载或校验失败，请检查网络后重试。'}finally{btn.disabled=false}
+}
+</script></html>
